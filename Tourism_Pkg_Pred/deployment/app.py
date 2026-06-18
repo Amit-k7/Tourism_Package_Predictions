@@ -13,89 +13,108 @@ model_path = hf_hub_download(repo_id=REPO_ID, filename="best_tourism_package_mod
 
 model = joblib.load(model_path)
 
-st.title("Tourism Package Purchase Prediction")
-st.write("Enter customer details below to predict whether they are likely to purchase the tourism package.")
+# --- App Header ---
+st.title("🧳 Tourism Package Prediction App")
+st.write("""
+This application predicts whether a customer is likely to purchase a newly pitched holiday package 
+based on their demographic and interaction data.
+""")
 
-# -----------------------------------------------------------------------
-# User input — raw fields, matching the original (pre-encoding) dataset
-# -----------------------------------------------------------------------
-age = st.number_input("Age", min_value=18, max_value=65, value=35)
-type_of_contact = st.selectbox("Type of Contact", ["Self Enquiry", "Company Invited"])
-city_tier = st.selectbox("City Tier", [1, 2, 3])
-duration_of_pitch = st.number_input("Duration of Pitch (minutes)", min_value=0.0, max_value=120.0, value=15.0, step=1.0)
-occupation = st.selectbox("Occupation", ["Salaried", "Small Business", "Large Business", "Free Lancer"])
-gender = st.selectbox("Gender", ["Male", "Female"])
-num_person_visiting = st.number_input("Number of Persons Visiting", min_value=1, max_value=10, value=2)
-num_followups = st.number_input("Number of Followups", min_value=0.0, max_value=10.0, value=3.0, step=1.0)
-product_pitched = st.selectbox("Product Pitched", ["Basic", "Standard", "Deluxe", "Super Deluxe", "King"])
-preferred_property_star = st.selectbox("Preferred Property Star", [3.0, 4.0, 5.0])
-marital_status = st.selectbox("Marital Status", ["Married", "Single", "Divorced"])
-num_trips = st.number_input("Number of Trips (per year)", min_value=0.0, max_value=20.0, value=3.0, step=1.0)
-passport = st.selectbox("Has Passport?", ["Yes", "No"])
-pitch_satisfaction_score = st.selectbox("Pitch Satisfaction Score", [1, 2, 3, 4, 5])
-own_car = st.selectbox("Owns a Car?", ["Yes", "No"])
-num_children_visiting = st.number_input("Number of Children Visiting (age < 5)", min_value=0.0, max_value=5.0, value=0.0, step=1.0)
-designation = st.selectbox("Designation", ["Executive", "Manager", "Senior Manager", "AVP", "VP"])
-monthly_income = st.number_input("Monthly Income", min_value=0.0, max_value=100000.0, value=22000.0, step=500.0)
+# --- Sidebar / Form Inputs ---
+st.header("👤 Customer Demographics & Profile")
 
-# -----------------------------------------------------------------------
-# Assemble raw input into a DataFrame (one row)
-# -----------------------------------------------------------------------
-input_data = pd.DataFrame([{
-    'Age': age,
-    'TypeofContact': type_of_contact,
-    'CityTier': city_tier,
-    'DurationOfPitch': duration_of_pitch,
-    'Occupation': occupation,
-    'Gender': gender,
-    'NumberOfPersonVisiting': num_person_visiting,
-    'NumberOfFollowups': num_followups,
-    'ProductPitched': product_pitched,
-    'PreferredPropertyStar': preferred_property_star,
-    'MaritalStatus': marital_status,
-    'NumberOfTrips': num_trips,
-    'Passport': 1 if passport == "Yes" else 0,
-    'PitchSatisfactionScore': pitch_satisfaction_score,
-    'OwnCar': 1 if own_car == "Yes" else 0,
-    'NumberOfChildrenVisiting': num_children_visiting,
-    'Designation': designation,
-    'MonthlyIncome': monthly_income,
-}])
+col1, col2 = st.columns(2)
 
-# -----------------------------------------------------------------------
-# Apply the SAME preprocessing steps as prep.py, so the encoded columns
-# line up with what the model was trained on.
-# -----------------------------------------------------------------------
+with col1:
+    gender = st.selectbox("Gender", ["Female", "Male"])
+    age_group = st.selectbox("Age Group", ['18-24', '25-29', '30-34', '35-39', '40-44', '45-49', '50-54', '55-59', '60-65'])
+    marital_status = st.selectbox("Marital Status", ["Single", "Married", "Divorced"])
+    occupation = st.selectbox("Occupation", ["Salaried", "Small Business", "Large Business", "Free Lancer"])
+    designation = st.selectbox("Designation", ["Executive", "Manager", "Senior Manager", "AVP", "VP"])
 
-# Create the same 5-year AgeGroup bins as prep.py, then drop Age
-bins = [18, 24, 29, 34, 39, 44, 49, 54, 59, 65]
-labels = ['18-24', '25-29', '30-34', '35-39', '40-44', '45-49', '50-54', '55-59', '60-65']
-input_data['AgeGroup'] = pd.cut(
-    input_data['Age'], bins=bins, labels=labels, include_lowest=True
-).astype(str)
-input_data = input_data.drop(columns=['Age'])
- 
-# Identify binary vs multi-category columns, same logic as prep.py.
-# NOTE: with a single row, nunique() == 2 can never be true here, so we
-# can't reliably auto-detect "binary" columns from one row alone. Instead
-# we hardcode the columns prep.py treated as binary (Gender after the
-# Fe Male fix has 2 categories; MaritalStatus after the Unmarried merge has
-# 3, so it goes through one-hot, not label encoding).
-binary_cols = ['Gender']
-non_binary_cols = ['TypeofContact', 'Occupation', 'ProductPitched', 'MaritalStatus', 'Designation', 'AgeGroup']
- 
-# Label-encode binary columns (alphabetical: Female=0, Male=1 — matches
-# sklearn's LabelEncoder default ordering on ['Female', 'Male'])
-input_data['Gender'] = input_data['Gender'].map({'Female': 0, 'Male': 1})
- 
-# One-hot encode the multi-category columns
-input_data = pd.get_dummies(input_data, columns=non_binary_cols, dtype=int)
+with col2:
+    monthly_income = st.number_input("Monthly Income (INR)", min_value=0, max_value=200000, value=25000, step=500)
+    city_tier = st.selectbox("City Tier", [1, 2, 3])
+    own_car = st.selectbox("Owns a Car?", ["No", "Yes"])
+    passport = st.selectbox("Has a Passport?", ["No", "Yes"])
 
-# -----------------------------------------------------------------------
-# Predict
-# -----------------------------------------------------------------------
-if st.button("Predict Package Purchase"):
-    prediction = model.predict(input_data)[0]
-    result = "Likely to Purchase" if prediction == 1 else "Unlikely to Purchase"
-    st.subheader("Prediction Result:")
-    st.success(f"The model predicts: **{result}**")
+st.header("📞 Sales Pitch Details")
+col3, col4 = st.columns(2)
+
+with col3:
+    typeof_contact = st.selectbox("Type of Contact", ["Self Enquiry", "Company Invited"])
+    product_pitched = st.selectbox("Product Pitched", ["Basic", "Deluxe", "Standard", "Super Deluxe", "King"])
+    duration_of_pitch = st.number_input("Duration of Pitch (minutes)", min_value=0, max_value=120, value=15, step=1)
+
+with col4:
+    num_person_visiting = st.slider("Number of Persons Visiting", 1, 5, 2)
+    num_children_visiting = st.slider("Number of Children Visiting", 0, 3, 0)
+    num_followups = st.slider("Number of Follow-ups Done", 1, 6, 3)
+    num_trips = st.slider("Number of Historical Trips", 1, 10, 2)
+    pitch_satisfaction = st.slider("Pitch Satisfaction Score (1-5)", 1, 5, 3)
+    preferred_stars = st.slider("Preferred Hotel Star Rating (3-5)", 3, 5, 3)
+
+# --- Process & Transform Inputs (Match your Training Script exactly) ---
+if st.button("🔮 Predict Package Purchase"):
+    
+    # 1. Standardize binary fields to match your LabelEncoder mappings (0 or 1)
+    # Hint: Ensure these match whatever order your LabelEncoder used during training
+    gender_encoded = 0 if gender == "Female" else 1
+    contact_encoded = 1 if typeof_contact == "Self Enquiry" else 0
+    
+    # 2. Build the base row with numerical columns
+    raw_input = {
+        'TypeofContact': contact_encoded,
+        'CityTier': city_tier,
+        'DurationOfPitch': float(duration_of_pitch),
+        'Gender': gender_encoded,
+        'NumberOfPersonVisiting': num_person_visiting,
+        'NumberOfFollowups': float(num_followups),
+        'PreferredPropertyStar': float(preferred_stars),
+        'NumberOfTrips': float(num_trips),
+        'Passport': 1 if passport == "Yes" else 0,
+        'PitchSatisfactionScore': pitch_satisfaction,
+        'OwnCar': 1 if own_car == "Yes" else 0,
+        'NumberOfChildrenVisiting': float(num_children_visiting),
+        'MonthlyIncome': float(monthly_income)
+    }
+    
+    # 3. Handle the One-Hot Encoded columns manually to prevent shape mismatch errors!
+    # These must be named exactly like the outputs from your `pd.get_dummies()` command.
+    all_occupations = ["Free Lancer", "Large Business", "Salaried", "Small Business"]
+    for occ in all_occupations:
+        raw_input[f"Occupation_{occ}"] = 1 if occupation == occ else 0
+        
+    all_products = ["Basic", "Deluxe", "King", "Standard", "Super Deluxe"]
+    for prod in all_products:
+        raw_input[f"ProductPitched_{prod}"] = 1 if product_pitched == prod else 0
+        
+    all_marital = ["Divorced", "Married", "Single"]
+    for mar in all_marital:
+        raw_input[f"MaritalStatus_{mar}"] = 1 if marital_status == mar else 0
+        
+    all_designations = ["AVP", "Executive", "Manager", "Senior Manager", "VP"]
+    for des in all_designations:
+        raw_input[f"Designation_{des}"] = 1 if designation == des else 0
+        
+    all_ages = ['18-24', '25-29', '30-34', '35-39', '40-44', '45-49', '50-54', '55-59', '60-65']
+    for ag in all_ages:
+        raw_input[f"AgeGroup_{ag}"] = 1 if age_group == ag else 0
+
+    # Convert dictionary into a Single Row DataFrame
+    input_df = pd.DataFrame([raw_input])
+    
+    # --- Prediction Execution ---
+    try:
+       
+        # Ensure column alignment matches the trained model layout
+        prediction = model.predict(input_df)[0]
+        
+        st.subheader("Prediction Result:")
+        if prediction == 1:
+            st.success("🎉 **High Probability:** The customer is likely to **BUY** the tourism package!")
+        else:
+            st.error("❌ **Low Probability:** The customer is likely to **REJECT** the tourism package.")
+            
+    except FileNotFoundError:
+        st.warning("⚠️ Model file `tourism_model.pkl` not found. Please train and save your model first before trying to predict.")
